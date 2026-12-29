@@ -25,6 +25,7 @@ input[type=range]{width:100%}
 .pin{background:#fff;border:3px solid #0284c7;border-radius:50%}
 .pin.mover{background:#22c55e}.pin.girar{background:#f59e0b}.pin.medio{opacity:.6}
 @media(max-width:700px){body{flex-direction:column-reverse}aside{width:100%;height:45%}}
+.leaflet-tile-pane { filter: brightness(1.3) contrast(0.9); }
 </style>
 </head>
 <body>
@@ -90,7 +91,7 @@ L.control.layers({
 const panePlanos = map.createPane('planos');
 panePlanos.style.zIndex = 350;
 panePlanos.style.mixBlendMode = 'multiply';
-panePlanos.style.filter = 'contrast(2.5) saturate(1.4)';
+panePlanos.style.filter = 'contrast(3) saturate(1.6)';
 
 // ---------- Datos iniciales desde datos.js ----------
 const DATOS = window.DATOS_MAPA || {planos: [], zonas: [], sectores: []};
