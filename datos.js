@@ -3,7 +3,7 @@ window.DATOS_MAPA = {
     {
       id: "urb-nazareth",
       nombre: "Alt. 2 Urb. Nazareth",
-      img: "planos/nazareth.png",
+      img: "Planos/nazareth.png",
       opacidad: 0.75,
       visible: true,
       fijo: false,
@@ -17,7 +17,7 @@ window.DATOS_MAPA = {
     {
       id: "urb-primo",
       nombre: "Rediseño Urb. Primo",
-      img: "planos/primo.png",
+      img: "Planos/primo.png",
       opacidad: 0.75,
       visible: true,
       fijo: false,
@@ -31,7 +31,7 @@ window.DATOS_MAPA = {
     {
       id: "urb-villa-luz",
       nombre: "Urb. Villa Luz y Anexo",
-      img: "planos/villa_luz.png",
+      img: "Planos/villa_luz.png",
       opacidad: 0.75,
       visible: true,
       fijo: false,
