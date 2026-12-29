@@ -90,6 +90,7 @@ L.control.layers({
 const panePlanos = map.createPane('planos');
 panePlanos.style.zIndex = 350;
 panePlanos.style.mixBlendMode = 'multiply';
+panePlanos.style.filter = 'contrast(2.5) saturate(1.4)';
 
 // ---------- Datos iniciales desde datos.js ----------
 const DATOS = window.DATOS_MAPA || {planos: [], zonas: [], sectores: []};
