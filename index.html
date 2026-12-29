@@ -1,230 +1,350 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mapa de Urbanizaciones - El Alto</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
-    body { display: flex; height: 100vh; background: #111827; color: #f3f4f6; }
-
-    #sidebar {
-      width: 310px;
-      padding: 16px;
-      background: #1f2937;
-      border-right: 1px solid #374151;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      overflow-y: auto;
-    }
-    h2 { font-size: 1.1rem; color: #38bdf8; }
-    .hint { font-size: 0.78rem; color: #9ca3af; line-height: 1.35; }
-
-    .sector-card {
-      background: #111827;
-      padding: 10px 12px;
-      border-radius: 8px;
-      border: 1px solid #374151;
-      cursor: pointer;
-      margin-bottom: 8px;
-    }
-    .sector-card:hover { border-color: #38bdf8; }
-    .sector-card strong { display: block; font-size: 0.92rem; }
-    .sector-card span { font-size: 0.78rem; color: #9ca3af; }
-
-    .panel-box {
-      background: #111827;
-      padding: 12px;
-      border-radius: 8px;
-      border: 1px solid #374151;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      font-size: 0.85rem;
-    }
-    button, .file-btn {
-      background: #0284c7;
-      color: #fff;
-      border: none;
-      padding: 8px 10px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 0.85rem;
-      text-align: center;
-      font-weight: 600;
-    }
-    button:hover, .file-btn:hover { background: #0369a1; }
-    .btn-sec { background: #374151; }
-    .btn-sec:hover { background: #4b5563; }
-    input[type="file"] { display: none; }
-    input[type="range"] { width: 100%; }
-
-    #map { flex: 1; height: 100%; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa de Urbanizaciones - El Alto</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif}
+body{display:flex;height:100vh;height:100dvh;background:#1f2937;color:#f3f4f6}
+aside{width:320px;padding:14px;overflow-y:auto;font-size:.85rem}
+#map{flex:1}
+h1{font-size:1.1rem;color:#38bdf8;margin-bottom:8px}
+h2{font-size:.95rem;margin:18px 0 8px;color:#38bdf8}
+button,.btn{background:#374151;color:#fff;border:0;padding:8px 10px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.8rem;display:inline-block;margin:0 4px 6px 0}
+.pri{background:#0369a1}
+input[type=file]{display:none}
+input[type=range]{width:100%}
+.item{display:flex;align-items:center;gap:4px;padding:5px;border:1px solid #374151;border-radius:6px;margin-bottom:5px}
+.item.sel{border-color:#38bdf8;background:#111827}
+.item span{flex:1;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item button{margin:0;padding:4px 7px}
+#aviso{display:none;position:fixed;top:10px;right:10px;z-index:2000;background:#fde047;color:#111;padding:10px 14px;border-radius:8px;font-weight:600;max-width:60vw}
+.pin{background:#fff;border:3px solid #0284c7;border-radius:50%}
+.pin.mover{background:#22c55e}.pin.girar{background:#f59e0b}.pin.medio{opacity:.6}
+@media(max-width:700px){body{flex-direction:column-reverse}aside{width:100%;height:45%}}
+</style>
 </head>
 <body>
+<aside>
+  <h1>Mis urbanizaciones</h1>
 
-  <aside id="sidebar">
-    <h2>Mis Urbanizaciones</h2>
-    <p class="hint">Clic en un sector para ir. Clic derecho en el mapa para agregar un marcador.</p>
-    <div id="lista-sectores"></div>
+  <h2>Planos</h2>
+  <label class="btn pri">Subir planos<input type="file" id="subir" accept="image/*" multiple></label>
+  <div id="planos"></div>
+  <div id="editor" hidden>
+    <label>Opacidad<input type="range" id="opacidad" min="0" max="1" step="0.05"></label>
+    <button id="alinear" class="pri">Alinear con 2 puntos</button>
+    <button id="deshacer">Deshacer</button>
+    <button id="bloquear"></button>
+    <p>Verde: mover. Naranja: girar y agrandar. Blancos: ajustar cada esquina.</p>
+  </div>
 
-    <div class="panel-box">
-      <strong style="color:#38bdf8;">Editor de Plano</strong>
-      <label class="file-btn">
-        Subir imagen del plano (PNG/JPG)
-        <input type="file" id="input-plano" accept="image/*" />
-      </label>
+  <h2>Zonas</h2>
+  <button id="dibujar" class="pri">Dibujar zona</button>
+  <div id="zonas"></div>
+  <p>En la zona elegida: arrastra los puntos, toca un punto intermedio para agregar otro o haz doble clic en un vértice para quitarlo.</p>
 
-      <label for="opacidad">Opacidad: <span id="val-opacidad">75%</span></label>
-      <input type="range" id="opacidad" min="0" max="1" step="0.05" value="0.75" />
+  <h2>Sectores</h2>
+  <p>Clic derecho en el mapa (o mantén presionado) para agregar uno.</p>
+  <div id="sectores"></div>
 
-      <button id="btn-pines" class="btn-sec">Ocultar / Mostrar pines de ajuste</button>
-      <button id="btn-copiar">Copiar coordenadas del plano</button>
-      <p class="hint">Arrastra los 3 pines en las esquinas del plano para moverlo, estirarlo o girarlo.</p>
-    </div>
-  </aside>
+  <h2>Respaldo</h2>
+  <button id="exportar">Descargar respaldo</button>
+  <label class="btn">Cargar respaldo<input type="file" id="importar" accept=".json"></label>
+</aside>
+<div id="map"></div>
+<div id="aviso"></div>
 
-  <div id="map"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const map = L.map('map', {maxZoom: 21, doubleClickZoom: false}).setView([-16.605, -68.201], 15);
+const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+['World_Imagery', 'Reference/World_Boundaries_and_Places'].forEach(n =>
+  L.tileLayer(esri + n + '/MapServer/tile/{z}/{y}/{x}', {maxZoom: 21, maxNativeZoom: 18, attribution: '© Esri'}).addTo(map));
+map.createPane('planos').style.zIndex = 350;
 
-  <!-- Leaflet + Plugin para rotar imágenes -->
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://unpkg.com/leaflet-imageoverlay-rotated@0.2.1/Leaflet.ImageOverlay.Rotated.js"></script>
+const leer = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) || def; } catch { return def; } };
+let sectores = leer('mis_sectores', [
+  {nombre: 'Sector Apacheta', descripcion: 'Carretera a Oruro', lat: -16.605, lng: -68.201},
+  {nombre: 'Sector Senkata', descripcion: 'Zona principal', lat: -16.568, lng: -68.189}]);
+let zonas = leer('mis_zonas', []);
+let planos = [], sel = null, zonaSel = null, modo = null, puntos = [], historial = [], db;
+const capas = {}, pines = L.layerGroup().addTo(map), dibujo = L.layerGroup().addTo(map), marcas = L.layerGroup().addTo(map);
+const guardarLocal = () => {
+  localStorage.setItem('mis_sectores', JSON.stringify(sectores));
+  localStorage.setItem('mis_zonas', JSON.stringify(zonas));
+};
+const aviso = t => { $('aviso').textContent = t || ''; $('aviso').style.display = t ? 'block' : 'none'; };
 
-  <script>
-    const map = L.map('map').setView([-16.605, -68.201], 15);
+// ---------- Base de datos (aguanta imágenes grandes) ----------
+function abrirDB() {
+  return new Promise((ok, mal) => {
+    const r = indexedDB.open('urbanizaciones', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('planos', {keyPath: 'id'});
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => mal(r.error);
+  });
+}
+const almacen = m => db.transaction('planos', m).objectStore('planos');
+function guardar(p) {
+  if (!db) return;
+  const t = db.transaction('planos', 'readwrite');
+  t.objectStore('planos').put(p);
+  t.onabort = () => alert('No se pudo guardar el plano. Puede que falte espacio.');
+}
 
-    // Satélite + Etiquetas
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 19,
-      attribution: '&copy; Esri'
-    }).addTo(map);
-
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 19
-    }).addTo(map);
-
-    // Sectores guardados
-    const sectoresPorDefecto = [
-      { nombre: "Sector Apacheta", descripcion: "Carretera a Oruro", lat: -16.6050, lng: -68.2010 },
-      { nombre: "Sector Senkata", descripcion: "Zona principal", lat: -16.5680, lng: -68.1890 }
-    ];
-
-    let sectores = JSON.parse(localStorage.getItem('mis_sectores')) || sectoresPorDefecto;
-    const marcadores = L.layerGroup().addTo(map);
-
-    function renderSectores() {
-      const lista = document.getElementById('lista-sectores');
-      lista.innerHTML = '';
-      marcadores.clearLayers();
-
-      sectores.forEach((s) => {
-        L.marker([s.lat, s.lng]).addTo(marcadores).bindPopup(`<b>${s.nombre}</b><br>${s.descripcion}`);
-        const card = document.createElement('div');
-        card.className = 'sector-card';
-        card.innerHTML = `<strong>${s.nombre}</strong><span>${s.descripcion}</span>`;
-        card.onclick = () => map.flyTo([s.lat, s.lng], 16);
-        lista.appendChild(card);
-      });
+// ---------- Plano deformable por 4 esquinas (perspectiva) ----------
+function resolver(A, b) {
+  const n = b.length, M = A.map((f, i) => [...f, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let m = c;
+    for (let f = c + 1; f < n; f++) if (Math.abs(M[f][c]) > Math.abs(M[m][c])) m = f;
+    [M[c], M[m]] = [M[m], M[c]];
+    for (let f = 0; f < n; f++) if (f !== c) {
+      const k = M[f][c] / M[c][c];
+      for (let j = c; j <= n; j++) M[f][j] -= k * M[c][j];
     }
+  }
+  return M.map((f, i) => f[n] / f[i]);
+}
+function pintar(p) {
+  const img = capas[p.id];
+  if (!img || !img.naturalWidth) return;
+  const w = img.naturalWidth, h = img.naturalHeight, A = [], b = [];
+  [[0, 0], [w, 0], [w, h], [0, h]].forEach(([x, y], i) => {
+    const d = map.latLngToLayerPoint(p.esquinas[i]);
+    A.push([x, y, 1, 0, 0, 0, -x * d.x, -y * d.x], [0, 0, 0, x, y, 1, -x * d.y, -y * d.y]);
+    b.push(d.x, d.y);
+  });
+  const [a, c, e, d, f, g, i, j] = resolver(A, b);
+  img.style.transform = `matrix3d(${a},${d},0,${i},${c},${f},0,${j},0,0,1,0,${e},${g},0,1)`;
+  img.style.opacity = modo === 'alinear' && p === sel && puntos.length % 2 ? 0.2 : p.opacidad;
+  img.style.display = p.visible ? '' : 'none';
+}
+function crearCapa(p) {
+  const img = L.DomUtil.create('img', 'leaflet-zoom-hide', map.getPane('planos'));
+  img.style.cssText = 'position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;pointer-events:none';
+  img.onload = () => pintar(p);
+  img.src = typeof p.img === 'string' ? p.img : URL.createObjectURL(p.img);
+  capas[p.id] = img;
+}
+map.on('zoomend viewreset', () => planos.forEach(pintar));
 
-    map.on('contextmenu', (e) => {
-      const nombre = prompt("Nombre de la urbanización:");
-      if (!nombre) return;
-      const descripcion = prompt("Descripción corta:") || "";
-      sectores.push({
-        nombre,
-        descripcion,
-        lat: Number(e.latlng.lat.toFixed(6)),
-        lng: Number(e.latlng.lng.toFixed(6))
-      });
-      localStorage.setItem('mis_sectores', JSON.stringify(sectores));
-      renderSectores();
+// ---------- Mover, girar y escalar ----------
+const P = ll => map.project(ll, 20);
+const U = (x, y) => { const l = map.unproject([x, y], 20); return {lat: l.lat, lng: l.lng}; };
+// Lleva s1→d1 y s2→d2 sin deformar (números complejos)
+function transformar(esq, s1, s2, d1, d2) {
+  const sx = s2.x - s1.x, sy = s2.y - s1.y, dx = d2.x - d1.x, dy = d2.y - d1.y, n = sx * sx + sy * sy;
+  if (!n) return esq;
+  const a = (dx * sx + dy * sy) / n, b = (dy * sx - dx * sy) / n;
+  return esq.map(ll => { const q = P(ll), x = q.x - s1.x, y = q.y - s1.y; return U(d1.x + a * x - b * y, d1.y + b * x + a * y); });
+}
+const recordar = () => historial.push({id: sel.id, esquinas: sel.esquinas});
+const pin = (ll, clase, capa = pines) => L.marker(ll, {draggable: true,
+  icon: L.divIcon({className: 'pin ' + clase, iconSize: [18, 18]})}).addTo(capa);
+const promedio = pts => U(pts.reduce((s, q) => s + P(q).x, 0) / pts.length, pts.reduce((s, q) => s + P(q).y, 0) / pts.length);
+
+function ponerPines() {
+  pines.clearLayers();
+  if (!sel || !sel.visible || sel.fijo || modo) return;
+  const e = sel.esquinas, centro = promedio(e), arriba = promedio([e[0], e[1]]);
+  const giro = U(P(arriba).x * 1.25 - P(centro).x * .25, P(arriba).y * 1.25 - P(centro).y * .25);
+  const activar = (m, mover) => {
+    let antes;
+    m.on('dragstart', () => { recordar(); antes = sel.esquinas; });
+    m.on('drag', () => { sel.esquinas = mover(antes, m.getLatLng()); pintar(sel); });
+    m.on('dragend', () => { guardar(sel); ponerPines(); });
+  };
+  e.forEach((ll, i) => activar(pin(ll, ''), (a, n) => a.map((q, j) => j === i ? {lat: n.lat, lng: n.lng} : q)));
+  activar(pin(centro, 'mover'), (a, n) => {
+    const c = P(centro), d = P(n);
+    return a.map(q => U(P(q).x + d.x - c.x, P(q).y + d.y - c.y));
+  });
+  activar(pin(giro, 'girar'), (a, n) => transformar(a, P(centro), P(giro), P(centro), P(n)));
+}
+
+// ---------- Listas ----------
+function fila(caja, texto, elegido, alElegir, botones) {
+  const d = document.createElement('div'), s = document.createElement('span');
+  d.className = 'item' + (elegido ? ' sel' : '');
+  s.textContent = s.title = texto; s.onclick = alElegir; d.append(s);
+  botones.forEach(([t, ayuda, fn]) => {
+    const b = document.createElement('button');
+    b.textContent = t; b.title = ayuda; b.onclick = fn; d.append(b);
+  });
+  caja.append(d);
+}
+const renombrar = (o, fin) => { const n = prompt('Nuevo nombre:', o.nombre); if (n) { o.nombre = n; fin(); } };
+const texto = s => { const d = document.createElement('div'); d.textContent = s; return d; };
+
+function render() {
+  $('planos').innerHTML = $('zonas').innerHTML = $('sectores').innerHTML = '';
+  planos.forEach(p => fila($('planos'), p.nombre, p === sel, () => {
+    sel = p; zonaSel = null; modo = null; aviso(); render(); map.fitBounds(p.esquinas.map(q => [q.lat, q.lng]));
+  }, [
+    [p.visible ? '👁' : '🚫', 'Mostrar u ocultar', () => { p.visible = !p.visible; guardar(p); pintar(p); render(); }],
+    ['✎', 'Renombrar', () => renombrar(p, () => { guardar(p); render(); })],
+    ['✕', 'Eliminar', () => {
+      if (!confirm('¿Eliminar el plano "' + p.nombre + '"?')) return;
+      if (db) almacen('readwrite').delete(p.id);
+      capas[p.id].remove(); planos = planos.filter(q => q !== p);
+      if (sel === p) { sel = null; modo = null; aviso(); }
+      render();
+    }]]));
+  $('editor').hidden = !sel;
+  if (sel) { $('opacidad').value = sel.opacidad; $('bloquear').textContent = sel.fijo ? 'Desbloquear' : 'Bloquear'; }
+
+  dibujo.clearLayers();
+  zonas.forEach(z => {
+    const poli = L.polygon(z.puntos, {color: z.color, weight: 3, fillOpacity: .2, interactive: !modo})
+      .addTo(dibujo).bindTooltip(texto(z.nombre));
+    const elegir = () => { zonaSel = z; sel = null; render(); };
+    poli.on('click', elegir);
+    fila($('zonas'), z.nombre, z === zonaSel, () => { elegir(); map.fitBounds(poli.getBounds()); }, [
+      ['🎨', 'Cambiar color', () => {
+        const c = document.createElement('input'); c.type = 'color'; c.value = z.color;
+        c.onchange = () => { z.color = c.value; guardarLocal(); render(); }; c.click();
+      }],
+      ['✎', 'Renombrar', () => renombrar(z, () => { guardarLocal(); render(); })],
+      ['✕', 'Eliminar', () => { if (confirm('¿Eliminar esta zona?')) { zonas = zonas.filter(q => q !== z); guardarLocal(); render(); } }]]);
+    if (z !== zonaSel || modo) return;
+    z.puntos.forEach((q, i) => {
+      const v = pin(q, '', dibujo);
+      v.on('drag', () => { z.puntos[i] = v.getLatLng(); poli.setLatLngs(z.puntos); });
+      v.on('dragend', () => { guardarLocal(); render(); });
+      v.on('dblclick', () => { if (z.puntos.length > 3) { z.puntos.splice(i, 1); guardarLocal(); render(); } });
+      const medio = promedio([q, z.puntos[(i + 1) % z.puntos.length]]);
+      pin(medio, 'medio', dibujo).on('click', () => { z.puntos.splice(i + 1, 0, medio); guardarLocal(); render(); });
     });
+  });
+  if (modo === 'dibujar') L.polyline(puntos, {color: '#fde047'}).addTo(dibujo);
+  if (modo === 'dibujar') puntos.forEach(q => L.circleMarker(q, {radius: 4, color: '#fde047'}).addTo(dibujo));
+  $('dibujar').textContent = modo === 'dibujar' ? 'Terminar zona' : 'Dibujar zona';
 
-    // =========================================================
-    // PLANO ROTABLE (3 esquinas: Sup-Izq, Sup-Der, Inf-Izq)
-    // =========================================================
-    // Cuando ya hayas cuadrado tu plano, reemplaza 'mi_plano.png'
-    // y estas 3 coordenadas con las que te dio el botón "Copiar".
-    let topLeft     = L.latLng(-16.6035, -68.2030);
-    let topRight    = L.latLng(-16.6035, -68.1990);
-    let bottomLeft  = L.latLng(-16.6065, -68.2030);
+  marcas.clearLayers();
+  sectores.forEach(s => {
+    const c = texto(s.nombre + (s.descripcion ? ': ' + s.descripcion : ''));
+    L.marker([s.lat, s.lng]).addTo(marcas).bindPopup(c);
+    fila($('sectores'), s.nombre, false, () => map.flyTo([s.lat, s.lng], 16), [
+      ['✎', 'Renombrar', () => renombrar(s, () => { guardarLocal(); render(); })],
+      ['✕', 'Eliminar', () => { if (confirm('¿Eliminar este sector?')) { sectores = sectores.filter(q => q !== s); guardarLocal(); render(); } }]]);
+  });
+  ponerPines();
+}
 
-    let planoOverlay = L.imageOverlay.rotated('mi_plano.png', topLeft, topRight, bottomLeft, {
-      opacity: 0.75,
-      interactive: true
-    }).addTo(map);
+// ---------- Clics en el mapa ----------
+map.on('click', e => {
+  const q = {lat: e.latlng.lat, lng: e.latlng.lng};
+  if (modo === 'dibujar') { puntos.push(q); render(); }
+  if (modo !== 'alinear') return;
+  puntos.push(q);
+  const pasos = ['Ahora toca dónde va ese punto en el satélite.', 'Toca un SEGUNDO punto del plano, lejos del primero.', 'Ahora toca dónde va ese segundo punto en el satélite.'];
+  if (puntos.length < 4) aviso(pasos[puntos.length - 1]);
+  else {
+    const [a, b, c, d] = puntos.map(P);
+    recordar(); sel.esquinas = transformar(sel.esquinas, a, c, b, d);
+    modo = null; puntos = []; aviso(); guardar(sel); render();
+  }
+  pintar(sel);
+});
+map.on('contextmenu', e => {
+  if (modo) return;
+  const nombre = prompt('Nombre de la urbanización:');
+  if (!nombre) return;
+  sectores.push({nombre, descripcion: prompt('Descripción corta:') || '', lat: e.latlng.lat, lng: e.latlng.lng});
+  guardarLocal(); render();
+});
 
-    // Pines arrastrables para mover/rotar/escalar
-    const pinTL = L.marker(topLeft, { draggable: true }).addTo(map).bindTooltip("Superior Izquierda");
-    const pinTR = L.marker(topRight, { draggable: true }).addTo(map).bindTooltip("Superior Derecha");
-    const pinBL = L.marker(bottomLeft, { draggable: true }).addTo(map).bindTooltip("Inferior Izquierda");
-
-    function actualizarPlano() {
-      planoOverlay.reposition(pinTL.getLatLng(), pinTR.getLatLng(), pinBL.getLatLng());
+// ---------- Botones ----------
+$('dibujar').onclick = () => {
+  if (modo === 'dibujar') {
+    if (puntos.length >= 3) {
+      const nombre = prompt('Nombre de la zona:', 'Zona ' + (zonas.length + 1));
+      if (nombre) { zonas.push(zonaSel = {nombre, color: '#f43f5e', puntos}); guardarLocal(); }
     }
+    modo = null; puntos = []; aviso();
+  } else {
+    modo = 'dibujar'; puntos = []; sel = zonaSel = null;
+    aviso('Toca cada esquina de la zona y luego "Terminar zona". Esc cancela.');
+  }
+  planos.forEach(pintar); render();
+};
+$('alinear').onclick = () => {
+  if (!sel.visible || sel.fijo) return alert('Muestra y desbloquea el plano primero.');
+  modo = 'alinear'; puntos = []; aviso('Toca un punto reconocible DEL PLANO (una esquina de calle). Esc cancela.'); render(); pintar(sel);
+};
+document.onkeydown = e => { if (e.key === 'Escape') { modo = null; puntos = []; aviso(); planos.forEach(pintar); render(); } };
+$('deshacer').onclick = () => {
+  const i = historial.map(h => h.id).lastIndexOf(sel.id);
+  if (i < 0 || sel.fijo) return;
+  sel.esquinas = historial.splice(i, 1)[0].esquinas; guardar(sel); pintar(sel); ponerPines();
+};
+$('bloquear').onclick = () => { sel.fijo = !sel.fijo; guardar(sel); render(); };
+$('opacidad').oninput = e => { sel.opacidad = +e.target.value; pintar(sel); };
+$('opacidad').onchange = () => guardar(sel);
 
-    pinTL.on('drag', actualizarPlano);
-    pinTR.on('drag', actualizarPlano);
-    pinBL.on('drag', actualizarPlano);
+function agregar(p) { planos.push(p); crearCapa(p); guardar(p); }
+const nuevoId = () => Date.now() + '-' + Math.random().toString(36).slice(2);
 
-    // Subir imagen desde tu computadora/celular
-    document.getElementById('input-plano').addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
+$('subir').onchange = async e => {
+  for (const file of e.target.files) {
+    try {
+      const bmp = await createImageBitmap(file);
+      const c = P(map.getCenter()), tam = map.getSize();
+      const k = Math.pow(2, 20 - map.getZoom()) * Math.min(tam.x / bmp.width, tam.y / bmp.height) * .6;
+      const x = bmp.width * k / 2, y = bmp.height * k / 2;
+      agregar(sel = {id: nuevoId(), nombre: file.name.replace(/\.\w+$/, ''), img: file, opacidad: .7, visible: true, fijo: false,
+        esquinas: [U(c.x - x, c.y - y), U(c.x + x, c.y - y), U(c.x + x, c.y + y), U(c.x - x, c.y + y)]});
+    } catch { alert('No se pudo abrir ' + file.name + '. Usa PNG o JPG.'); }
+  }
+  e.target.value = ''; zonaSel = null; modo = null; aviso(); render();
+};
 
-      const urlImagen = URL.createObjectURL(file);
-      const centro = map.getCenter();
+$('exportar').onclick = async () => {
+  const lista = await Promise.all(planos.map(async p => typeof p.img === 'string' ? p : {...p, img: await new Promise(ok => {
+    const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(p.img);
+  })}));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({planos: lista, zonas, sectores})], {type: 'application/json'}));
+  a.download = 'respaldo-urbanizaciones.json'; a.click();
+};
+$('importar').onchange = async e => {
+  try {
+    const d = JSON.parse(await e.target.files[0].text());
+    if (!d.planos || !d.zonas || !d.sectores) throw 0;
+    if (!confirm('Se reemplazarán las zonas y sectores, y se agregarán los planos. ¿Continuar?')) return;
+    for (const p of d.planos) {
+      if (planos.some(q => q.id === p.id)) continue;
+      if (p.img.startsWith('data:')) p.img = await (await fetch(p.img)).blob();
+      agregar(p);
+    }
+    zonas = d.zonas; sectores = d.sectores; zonaSel = null; guardarLocal(); render();
+  } catch { alert('Ese archivo no es un respaldo válido.'); }
+  finally { e.target.value = ''; }
+};
 
-      // Coloca los 3 pines justo donde estás mirando en el mapa
-      const delta = 0.002;
-      pinTL.setLatLng([centro.lat + delta, centro.lng - delta]);
-      pinTR.setLatLng([centro.lat + delta, centro.lng + delta]);
-      pinBL.setLatLng([centro.lat - delta, centro.lng - delta]);
-
-      map.removeLayer(planoOverlay);
-      planoOverlay = L.imageOverlay.rotated(
-        urlImagen,
-        pinTL.getLatLng(),
-        pinTR.getLatLng(),
-        pinBL.getLatLng(),
-        { opacity: Number(document.getElementById('opacidad').value), interactive: true }
-      ).addTo(map);
-    });
-
-    // Opacidad
-    document.getElementById('opacidad').addEventListener('input', (e) => {
-      const val = Number(e.target.value);
-      planoOverlay.setOpacity(val);
-      document.getElementById('val-opacidad').textContent = Math.round(val * 100) + '%';
-    });
-
-    // Ocultar/Mostrar pines
-    let pinesVisibles = true;
-    document.getElementById('btn-pines').addEventListener('click', () => {
-      pinesVisibles = !pinesVisibles;
-      [pinTL, pinTR, pinBL].forEach(p => pinesVisibles ? p.addTo(map) : map.removeLayer(p));
-    });
-
-    // Copiar coordenadas listas para pegar en el código
-    document.getElementById('btn-copiar').addEventListener('click', () => {
-      const tl = pinTL.getLatLng();
-      const tr = pinTR.getLatLng();
-      const bl = pinBL.getLatLng();
-
-      const texto = `let topLeft    = L.latLng(${tl.lat.toFixed(6)}, ${tl.lng.toFixed(6)});\n` +
-                    `let topRight   = L.latLng(${tr.lat.toFixed(6)}, ${tr.lng.toFixed(6)});\n` +
-                    `let bottomLeft = L.latLng(${bl.lat.toFixed(6)}, ${bl.lng.toFixed(6)});`;
-
-      navigator.clipboard.writeText(texto).then(() => {
-        alert("¡Coordenadas copiadas!\n\nPégalas en tu archivo index.html para dejar el plano fijo.");
-      });
-    });
-
-    renderSectores();
-  </script>
+(async () => {
+  render();
+  try {
+    db = await abrirDB();
+    almacen('readonly').getAll().onsuccess = e => {
+      planos = e.target.result; planos.forEach(crearCapa); render();
+      if (planos.length) return;
+      // Primera vez: recupera tu 'mi_plano.png' si está junto al archivo
+      const prueba = new Image();
+      prueba.onload = () => {
+        agregar({id: 'mi_plano', nombre: 'Mi plano', img: 'mi_plano.png', opacidad: .75, visible: true, fijo: false,
+          esquinas: [[-16.6035, -68.203], [-16.6035, -68.199], [-16.6065, -68.199], [-16.6065, -68.203]].map(([lat, lng]) => ({lat, lng}))});
+        render();
+      };
+      prueba.src = 'mi_plano.png';
+    };
+  } catch { alert('Este navegador no permite guardar planos (¿modo incógnito?).'); }
+})();
+</script>
 </body>
 </html>
