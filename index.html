@@ -4,15 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Mapa de Urbanizaciones - El Alto</title>
-  <!-- Leaflet CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
     body { display: flex; height: 100vh; background: #111827; color: #f3f4f6; }
 
-    /* Panel lateral */
     #sidebar {
-      width: 300px;
+      width: 310px;
       padding: 16px;
       background: #1f2937;
       border-right: 1px solid #374151;
@@ -22,7 +20,7 @@
       overflow-y: auto;
     }
     h2 { font-size: 1.1rem; color: #38bdf8; }
-    .hint { font-size: 0.8rem; color: #9ca3af; }
+    .hint { font-size: 0.78rem; color: #9ca3af; line-height: 1.35; }
 
     .sector-card {
       background: #111827;
@@ -30,21 +28,39 @@
       border-radius: 8px;
       border: 1px solid #374151;
       cursor: pointer;
-      transition: border-color 0.2s;
+      margin-bottom: 8px;
     }
     .sector-card:hover { border-color: #38bdf8; }
-    .sector-card strong { display: block; font-size: 0.95rem; }
+    .sector-card strong { display: block; font-size: 0.92rem; }
     .sector-card span { font-size: 0.78rem; color: #9ca3af; }
 
-    .control-box {
-      margin-top: auto;
-      padding-top: 12px;
-      border-top: 1px solid #374151;
+    .panel-box {
+      background: #111827;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid #374151;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
       font-size: 0.85rem;
     }
-    input[type="range"] { width: 100%; margin-top: 6px; }
+    button, .file-btn {
+      background: #0284c7;
+      color: #fff;
+      border: none;
+      padding: 8px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      text-align: center;
+      font-weight: 600;
+    }
+    button:hover, .file-btn:hover { background: #0369a1; }
+    .btn-sec { background: #374151; }
+    .btn-sec:hover { background: #4b5563; }
+    input[type="file"] { display: none; }
+    input[type="range"] { width: 100%; }
 
-    /* Mapa */
     #map { flex: 1; height: 100%; }
   </style>
 </head>
@@ -52,48 +68,48 @@
 
   <aside id="sidebar">
     <h2>Mis Urbanizaciones</h2>
-    <p class="hint">Haz clic en un sector para ir, o haz clic derecho en el mapa para guardar uno nuevo.</p>
+    <p class="hint">Clic en un sector para ir. Clic derecho en el mapa para agregar un marcador.</p>
     <div id="lista-sectores"></div>
 
-    <div class="control-box">
-      <label for="opacidad">Opacidad del plano: <span id="val-opacidad">70%</span></label>
-      <input type="range" id="opacidad" min="0" max="1" step="0.05" value="0.7" />
+    <div class="panel-box">
+      <strong style="color:#38bdf8;">Editor de Plano</strong>
+      <label class="file-btn">
+        Subir imagen del plano (PNG/JPG)
+        <input type="file" id="input-plano" accept="image/*" />
+      </label>
+
+      <label for="opacidad">Opacidad: <span id="val-opacidad">75%</span></label>
+      <input type="range" id="opacidad" min="0" max="1" step="0.05" value="0.75" />
+
+      <button id="btn-pines" class="btn-sec">Ocultar / Mostrar pines de ajuste</button>
+      <button id="btn-copiar">Copiar coordenadas del plano</button>
+      <p class="hint">Arrastra los 3 pines en las esquinas del plano para moverlo, estirarlo o girarlo.</p>
     </div>
   </aside>
 
   <div id="map"></div>
 
-  <!-- Leaflet JS -->
+  <!-- Leaflet + Plugin para rotar imágenes -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script>
-    // 1. Iniciar mapa centrado en El Alto - Carretera a Oruro (zona Senkata / Apacheta)
-    const map = L.map('map').setView([-16.585, -68.195], 13);
+  <script src="https://unpkg.com/leaflet-imageoverlay-rotated@0.2.1/Leaflet.ImageOverlay.Rotated.js"></script>
 
-    // 2. Capa satelital gratuita (Esri World Imagery)
+  <script>
+    const map = L.map('map').setView([-16.605, -68.201], 15);
+
+    // Satélite + Etiquetas
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
       maxZoom: 19,
-      attribution: 'Tiles &copy; Esri'
+      attribution: '&copy; Esri'
     }).addTo(map);
 
-    // Capa opcional de etiquetas/calles encima del satélite
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
       maxZoom: 19
     }).addTo(map);
 
-    // 3. Sectores iniciales (se guardan también en localStorage)
+    // Sectores guardados
     const sectoresPorDefecto = [
-      {
-        nombre: "Sector Ejemplo - Apacheta",
-        descripcion: "Carretera a Oruro, lotes planos",
-        lat: -16.6050,
-        lng: -68.2010
-      },
-      {
-        nombre: "Sector Ejemplo - Senkata",
-        descripcion: "Cerca de la avenida principal",
-        lat: -16.5680,
-        lng: -68.1890
-      }
+      { nombre: "Sector Apacheta", descripcion: "Carretera a Oruro", lat: -16.6050, lng: -68.2010 },
+      { nombre: "Sector Senkata", descripcion: "Zona principal", lat: -16.5680, lng: -68.1890 }
     ];
 
     let sectores = JSON.parse(localStorage.getItem('mis_sectores')) || sectoresPorDefecto;
@@ -105,12 +121,7 @@
       marcadores.clearLayers();
 
       sectores.forEach((s) => {
-        // Marcador en el mapa
-        L.marker([s.lat, s.lng])
-          .addTo(marcadores)
-          .bindPopup(`<b>${s.nombre}</b><br>${s.descripcion}`);
-
-        // Tarjeta en el panel lateral
+        L.marker([s.lat, s.lng]).addTo(marcadores).bindPopup(`<b>${s.nombre}</b><br>${s.descripcion}`);
         const card = document.createElement('div');
         card.className = 'sector-card';
         card.innerHTML = `<strong>${s.nombre}</strong><span>${s.descripcion}</span>`;
@@ -119,12 +130,10 @@
       });
     }
 
-    // 4. Agregar nuevo sector con clic derecho en el mapa
     map.on('contextmenu', (e) => {
-      const nombre = prompt("Nombre de la urbanización o sector:");
+      const nombre = prompt("Nombre de la urbanización:");
       if (!nombre) return;
-      const descripcion = prompt("Descripción corta (ej. Lotes desde 300 m²):") || "";
-
+      const descripcion = prompt("Descripción corta:") || "";
       sectores.push({
         nombre,
         descripcion,
@@ -135,34 +144,84 @@
       renderSectores();
     });
 
-    // 5. EJEMPLO DE PLANO SUPERPUESTO (Polígono de perímetro)
-    const poligonoEjemplo = L.polygon([
-      [-16.6035, -68.2030],
-      [-16.6035, -68.1990],
-      [-16.6065, -68.1990],
-      [-16.6065, -68.2030]
-    ], {
-      color: '#38bdf8',
-      fillColor: '#38bdf8',
-      fillOpacity: 0.3
-    }).addTo(map).bindPopup("Perímetro de urbanización (ejemplo)");
+    // =========================================================
+    // PLANO ROTABLE (3 esquinas: Sup-Izq, Sup-Der, Inf-Izq)
+    // =========================================================
+    // Cuando ya hayas cuadrado tu plano, reemplaza 'mi_plano.png'
+    // y estas 3 coordenadas con las que te dio el botón "Copiar".
+    let topLeft     = L.latLng(-16.6035, -68.2030);
+    let topRight    = L.latLng(-16.6035, -68.1990);
+    let bottomLeft  = L.latLng(-16.6065, -68.2030);
 
-    // 6. EJEMPLO DE PLANO EN IMAGEN (PNG/JPG) ENCIMA DEL SATÉLITE
-    // Reemplaza 'mi_plano.png' por la ruta de tu imagen (en la misma carpeta que este HTML)
-    // y ajusta las 2 esquinas: [esquina Suroeste, esquina Noreste]
-    const limitesPlano = [[-16.6065, -68.2030], [-16.6035, -68.1990]];
-    const imagenPlano = L.imageOverlay('mi_plano.png', limitesPlano, {
-      opacity: 0.7
+    let planoOverlay = L.imageOverlay.rotated('mi_plano.png', topLeft, topRight, bottomLeft, {
+      opacity: 0.75,
+      interactive: true
     }).addTo(map);
 
-    // Control de opacidad del plano
-    const slider = document.getElementById('opacidad');
-    const valOpacidad = document.getElementById('val-opacidad');
-    slider.addEventListener('input', (e) => {
+    // Pines arrastrables para mover/rotar/escalar
+    const pinTL = L.marker(topLeft, { draggable: true }).addTo(map).bindTooltip("Superior Izquierda");
+    const pinTR = L.marker(topRight, { draggable: true }).addTo(map).bindTooltip("Superior Derecha");
+    const pinBL = L.marker(bottomLeft, { draggable: true }).addTo(map).bindTooltip("Inferior Izquierda");
+
+    function actualizarPlano() {
+      planoOverlay.reposition(pinTL.getLatLng(), pinTR.getLatLng(), pinBL.getLatLng());
+    }
+
+    pinTL.on('drag', actualizarPlano);
+    pinTR.on('drag', actualizarPlano);
+    pinBL.on('drag', actualizarPlano);
+
+    // Subir imagen desde tu computadora/celular
+    document.getElementById('input-plano').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const urlImagen = URL.createObjectURL(file);
+      const centro = map.getCenter();
+
+      // Coloca los 3 pines justo donde estás mirando en el mapa
+      const delta = 0.002;
+      pinTL.setLatLng([centro.lat + delta, centro.lng - delta]);
+      pinTR.setLatLng([centro.lat + delta, centro.lng + delta]);
+      pinBL.setLatLng([centro.lat - delta, centro.lng - delta]);
+
+      map.removeLayer(planoOverlay);
+      planoOverlay = L.imageOverlay.rotated(
+        urlImagen,
+        pinTL.getLatLng(),
+        pinTR.getLatLng(),
+        pinBL.getLatLng(),
+        { opacity: Number(document.getElementById('opacidad').value), interactive: true }
+      ).addTo(map);
+    });
+
+    // Opacidad
+    document.getElementById('opacidad').addEventListener('input', (e) => {
       const val = Number(e.target.value);
-      imagenPlano.setOpacity(val);
-      poligonoEjemplo.setStyle({ fillOpacity: val * 0.5 });
-      valOpacidad.textContent = Math.round(val * 100) + '%';
+      planoOverlay.setOpacity(val);
+      document.getElementById('val-opacidad').textContent = Math.round(val * 100) + '%';
+    });
+
+    // Ocultar/Mostrar pines
+    let pinesVisibles = true;
+    document.getElementById('btn-pines').addEventListener('click', () => {
+      pinesVisibles = !pinesVisibles;
+      [pinTL, pinTR, pinBL].forEach(p => pinesVisibles ? p.addTo(map) : map.removeLayer(p));
+    });
+
+    // Copiar coordenadas listas para pegar en el código
+    document.getElementById('btn-copiar').addEventListener('click', () => {
+      const tl = pinTL.getLatLng();
+      const tr = pinTR.getLatLng();
+      const bl = pinBL.getLatLng();
+
+      const texto = `let topLeft    = L.latLng(${tl.lat.toFixed(6)}, ${tl.lng.toFixed(6)});\n` +
+                    `let topRight   = L.latLng(${tr.lat.toFixed(6)}, ${tr.lng.toFixed(6)});\n` +
+                    `let bottomLeft = L.latLng(${bl.lat.toFixed(6)}, ${bl.lng.toFixed(6)});`;
+
+      navigator.clipboard.writeText(texto).then(() => {
+        alert("¡Coordenadas copiadas!\n\nPégalas en tu archivo index.html para dejar el plano fijo.");
+      });
     });
 
     renderSectores();
