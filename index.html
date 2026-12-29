@@ -14,6 +14,7 @@ h1{font-size:1.1rem;color:#38bdf8;margin-bottom:8px}
 h2{font-size:.95rem;margin:18px 0 8px;color:#38bdf8}
 button,.btn{background:#374151;color:#fff;border:0;padding:8px 10px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.8rem;display:inline-block;margin:0 4px 6px 0}
 .pri{background:#0369a1}
+.ok{background:#15803d}
 input[type=file]{display:none}
 input[type=range]{width:100%}
 .item{display:flex;align-items:center;gap:4px;padding:5px;border:1px solid #374151;border-radius:6px;margin-bottom:5px}
@@ -31,7 +32,7 @@ input[type=range]{width:100%}
   <h1>Mis urbanizaciones</h1>
 
   <h2>Planos</h2>
-  <label class="btn pri">Subir planos<input type="file" id="subir" accept="image/*" multiple></label>
+  <label class="btn pri">Cargar planos<input type="file" id="subir" accept="image/*" multiple></label>
   <div id="planos"></div>
   <div id="editor" hidden>
     <label>Opacidad<input type="range" id="opacidad" min="0" max="1" step="0.05"></label>
@@ -50,36 +51,60 @@ input[type=range]{width:100%}
   <p>Clic derecho en el mapa (o mantén presionado) para agregar uno.</p>
   <div id="sectores"></div>
 
-  <h2>Respaldo</h2>
-  <button id="exportar">Descargar respaldo</button>
-  <label class="btn">Cargar respaldo<input type="file" id="importar" accept=".json"></label>
+  <h2>Publicar / Respaldo</h2>
+  <button id="exportar-js" class="ok">Descargar datos.js (para GitHub)</button>
+  <button id="sincronizar">Recargar desde datos.js</button>
+  <button id="exportar">Respaldo JSON</button>
+  <label class="btn">Cargar JSON<input type="file" id="importar" accept=".json"></label>
 </aside>
 <div id="map"></div>
 <div id="aviso"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="datos.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const map = L.map('map', {maxZoom: 21, doubleClickZoom: false}).setView([-16.605, -68.201], 15);
-const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
-['World_Imagery', 'Reference/World_Boundaries_and_Places'].forEach(n =>
-  L.tileLayer(esri + n + '/MapServer/tile/{z}/{y}/{x}', {maxZoom: 21, maxNativeZoom: 18, attribution: '© Esri'}).addTo(map));
+
+// ---------- Mapas satelitales (Google Híbrido por defecto + Esri) ----------
+const googleHibrido = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+  maxZoom: 21, maxNativeZoom: 20, attribution: '© Google'
+}).addTo(map);
+
+const googleSatelite = L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
+  maxZoom: 21, maxNativeZoom: 20, attribution: '© Google'
+});
+
+const esriUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+const esriSatelite = L.layerGroup([
+  L.tileLayer(esriUrl + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom: 21, maxNativeZoom: 18, attribution: '© Esri'}),
+  L.tileLayer(esriUrl + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {maxZoom: 21, maxNativeZoom: 18})
+]);
+
+L.control.layers({
+  'Google Híbrido (Reciente)': googleHibrido,
+  'Google Satélite': googleSatelite,
+  'Esri Satélite': esriSatelite
+}).addTo(map);
+
 map.createPane('planos').style.zIndex = 350;
 
-const leer = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) || def; } catch { return def; } };
-let sectores = leer('mis_sectores', [
-  {nombre: 'Sector Apacheta', descripcion: 'Carretera a Oruro', lat: -16.605, lng: -68.201},
-  {nombre: 'Sector Senkata', descripcion: 'Zona principal', lat: -16.568, lng: -68.189}]);
-let zonas = leer('mis_zonas', []);
+// ---------- Datos iniciales desde datos.js ----------
+const DATOS = window.DATOS_MAPA || {planos: [], zonas: [], sectores: []};
+const leer = (k, def) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch { return def; } };
+
+let sectores = leer('mis_sectores', DATOS.sectores || []);
+let zonas = leer('mis_zonas', DATOS.zonas || []);
 let planos = [], sel = null, zonaSel = null, modo = null, puntos = [], historial = [], db;
 const capas = {}, pines = L.layerGroup().addTo(map), dibujo = L.layerGroup().addTo(map), marcas = L.layerGroup().addTo(map);
+
 const guardarLocal = () => {
   localStorage.setItem('mis_sectores', JSON.stringify(sectores));
   localStorage.setItem('mis_zonas', JSON.stringify(zonas));
 };
 const aviso = t => { $('aviso').textContent = t || ''; $('aviso').style.display = t ? 'block' : 'none'; };
 
-// ---------- Base de datos (aguanta imágenes grandes) ----------
+// ---------- Base de datos local (IndexedDB) ----------
 function abrirDB() {
   return new Promise((ok, mal) => {
     const r = indexedDB.open('urbanizaciones', 1);
@@ -96,7 +121,7 @@ function guardar(p) {
   t.onabort = () => alert('No se pudo guardar el plano. Puede que falte espacio.');
 }
 
-// ---------- Plano deformable por 4 esquinas (perspectiva) ----------
+// ---------- Plano deformable por 4 esquinas ----------
 function resolver(A, b) {
   const n = b.length, M = A.map((f, i) => [...f, b[i]]);
   for (let c = 0; c < n; c++) {
@@ -136,7 +161,6 @@ map.on('zoomend viewreset', () => planos.forEach(pintar));
 // ---------- Mover, girar y escalar ----------
 const P = ll => map.project(ll, 20);
 const U = (x, y) => { const l = map.unproject([x, y], 20); return {lat: l.lat, lng: l.lng}; };
-// Lleva s1→d1 y s2→d2 sin deformar (números complejos)
 function transformar(esq, s1, s2, d1, d2) {
   const sx = s2.x - s1.x, sy = s2.y - s1.y, dx = d2.x - d1.x, dy = d2.y - d1.y, n = sx * sx + sy * sy;
   if (!n) return esq;
@@ -297,13 +321,53 @@ $('subir').onchange = async e => {
       const c = P(map.getCenter()), tam = map.getSize();
       const k = Math.pow(2, 20 - map.getZoom()) * Math.min(tam.x / bmp.width, tam.y / bmp.height) * .6;
       const x = bmp.width * k / 2, y = bmp.height * k / 2;
-      agregar(sel = {id: nuevoId(), nombre: file.name.replace(/\.\w+$/, ''), img: file, opacidad: .7, visible: true, fijo: false,
-        esquinas: [U(c.x - x, c.y - y), U(c.x + x, c.y - y), U(c.x + x, c.y + y), U(c.x - x, c.y + y)]});
+      agregar(sel = {
+        id: nuevoId(),
+        nombre: file.name.replace(/\.\w+$/, ''),
+        archivo: file.name,
+        img: file,
+        opacidad: .7,
+        visible: true,
+        fijo: false,
+        esquinas: [U(c.x - x, c.y - y), U(c.x + x, c.y - y), U(c.x + x, c.y + y), U(c.x - x, c.y + y)]
+      });
     } catch { alert('No se pudo abrir ' + file.name + '. Usa PNG o JPG.'); }
   }
   e.target.value = ''; zonaSel = null; modo = null; aviso(); render();
 };
 
+// ---------- Descargar datos.js listo para GitHub ----------
+$('exportar-js').onclick = () => {
+  const planosLimpios = planos.map(p => ({
+    id: p.id,
+    nombre: p.nombre,
+    img: typeof p.img === 'string' ? p.img : ('Planos/' + (p.archivo || (p.nombre + '.png'))),
+    opacidad: p.opacidad,
+    visible: p.visible,
+    fijo: true,
+    esquinas: p.esquinas
+  }));
+  const contenido = 'window.DATOS_MAPA = ' + JSON.stringify({planos: planosLimpios, zonas, sectores}, null, 2) + ';\n';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([contenido], {type: 'application/javascript'}));
+  a.download = 'datos.js';
+  a.click();
+  alert('¡Listo! Reemplaza el archivo datos.js en tu repositorio.');
+};
+
+// ---------- Recargar desde datos.js (limpia cambios locales) ----------
+$('sincronizar').onclick = () => {
+  if (!confirm('Esto borrará los cambios temporales de este navegador y cargará exactamente lo que está en datos.js. ¿Continuar?')) return;
+  localStorage.removeItem('mis_sectores');
+  localStorage.removeItem('mis_zonas');
+  if (db) {
+    const t = db.transaction('planos', 'readwrite');
+    t.objectStore('planos').clear();
+    t.oncomplete = () => location.reload();
+  } else location.reload();
+};
+
+// ---------- Respaldo JSON clásico ----------
 $('exportar').onclick = async () => {
   const lista = await Promise.all(planos.map(async p => typeof p.img === 'string' ? p : {...p, img: await new Promise(ok => {
     const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(p.img);
@@ -327,23 +391,24 @@ $('importar').onchange = async e => {
   finally { e.target.value = ''; }
 };
 
+// ---------- Inicio: combina datos.js con ediciones locales ----------
 (async () => {
   render();
   try {
     db = await abrirDB();
     almacen('readonly').getAll().onsuccess = e => {
-      planos = e.target.result; planos.forEach(crearCapa); render();
-      if (planos.length) return;
-      // Primera vez: recupera tu 'mi_plano.png' si está junto al archivo
-      const prueba = new Image();
-      prueba.onload = () => {
-        agregar({id: 'mi_plano', nombre: 'Mi plano', img: 'mi_plano.png', opacidad: .75, visible: true, fijo: false,
-          esquinas: [[-16.6035, -68.203], [-16.6035, -68.199], [-16.6065, -68.199], [-16.6065, -68.203]].map(([lat, lng]) => ({lat, lng}))});
-        render();
-      };
-      prueba.src = 'mi_plano.png';
+      const guardados = e.target.result || [];
+      const idsLocales = new Set(guardados.map(p => p.id));
+      const desdeArchivo = (DATOS.planos || []).filter(p => !idsLocales.has(p.id));
+      planos = [...desdeArchivo, ...guardados];
+      planos.forEach(crearCapa);
+      render();
     };
-  } catch { alert('Este navegador no permite guardar planos (¿modo incógnito?).'); }
+  } catch {
+    planos = DATOS.planos || [];
+    planos.forEach(crearCapa);
+    render();
+  }
 })();
 </script>
 </body>
