@@ -87,7 +87,9 @@ L.control.layers({
   'Esri Satélite': esriSatelite
 }).addTo(map);
 
-map.createPane('planos').style.zIndex = 350;
+const panePlanos = map.createPane('planos');
+panePlanos.style.zIndex = 350;
+panePlanos.style.mixBlendMode = 'multiply';
 
 // ---------- Datos iniciales desde datos.js ----------
 const DATOS = window.DATOS_MAPA || {planos: [], zonas: [], sectores: []};
